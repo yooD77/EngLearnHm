@@ -1,3 +1,4 @@
+import { PostDataSource } from "../model/PostDataSource";
 import { AxiosResponse } from "@ohos/axios";
 import { getMyPost } from "../http/Api";
 import { PostBean, PostInfo } from "../model/PostInfo";
@@ -19,12 +20,14 @@ interface ApiResponse {
 @Entry
 @Component
 struct PostHistoryPage {
-  @State postInfoList: PostInfo[] = []
+  private posts: PostDataSource = new PostDataSource()
+  @State hasPosts: boolean = false
   page: number = 1;
   total: number = 0;
 
   onPageShow() {
-    this.postInfoList = []
+    this.posts.clear()
+    this.hasPosts = false
     this.page = 1
     this.total = 0
     this.getMyPostInfoList(this.page)
@@ -32,7 +35,8 @@ struct PostHistoryPage {
 
   async getMyPostInfoList(page: number) {
     let response: AxiosResponse<ApiResponse> = await getMyPost(page, 10)
-    response.data.data.records.forEach(post => this.postInfoList.push(new PostInfo(post)))
+    this.posts.append(response.data.data.records)
+    this.hasPosts = this.posts.totalCount() > 0
     this.total = response.data.data.total;
     this.page += 1;
   }
@@ -62,7 +66,7 @@ struct PostHistoryPage {
         .color(Color.Black)
         .margin({ left: 20, right: 20 })
 
-      if (this.postInfoList.length > 0) {
+      if (this.hasPosts) {
         this.listBuilder()
       } else {
         this.emptyBuilder()
@@ -79,17 +83,17 @@ struct PostHistoryPage {
   @Builder
   listBuilder() {
     List() {
-      ForEach(this.postInfoList, (post:PostInfo) => {
+      LazyForEach(this.posts, (post: PostInfo) => {
         ListItem() {
           this.postItemBuilder(post)
         }.width('100%')
-      })
+      }, (post: PostInfo, index: number) => `${post.id}_${index}`)
     }
     .width('100%')
     .layoutWeight(1)
     .alignListItem(ListItemAlign.Center)
     .onReachEnd(() => {
-      if (this.postInfoList.length < this.total) {
+      if (this.posts.totalCount() < this.total) {
         this.getMyPostInfoList(this.page)
       } else {
         promptAction.showToast({ message: '没有更多的数据了...' })
