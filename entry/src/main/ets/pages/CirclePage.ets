@@ -1,3 +1,4 @@
+import { PostDataSource } from "../model/PostDataSource";
 import { PostBean, PostInfo } from "../model/PostInfo";
 import router from "@ohos.router";
 import { StatItem } from "./PracticePage";
@@ -19,7 +20,7 @@ interface ApiResponse {
 
 @Component
 export struct CirclePage {
-  @State postInfoList: PostInfo[] = []
+  private posts: PostDataSource = new PostDataSource()
   @StorageProp('token') @Watch('onTokenChange') token: string = ''
   @State isLoading: boolean = false
   page: number = 1
@@ -28,7 +29,7 @@ export struct CirclePage {
 
   async getPostInfoPage() {
     let response: AxiosResponse<ApiResponse> = await getAllPost(this.page, 10)
-    response.data.data.records.forEach(PostBean => this.postInfoList.push(new PostInfo(PostBean)))
+    this.posts.append(response.data.data.records)
     this.total = response.data.data.total
     this.page++
     console.error("xxd total1:" + this.total)
@@ -37,7 +38,7 @@ export struct CirclePage {
 
   async refresh() {
     this.isLoading = true
-    this.postInfoList = []
+    this.posts.clear()
     this.page = 1
     this.total = 0
     await this.getPostInfoPage()
@@ -75,7 +76,7 @@ export struct CirclePage {
     if (this.token) {
       this.getPostInfoPage()
     } else {
-      this.postInfoList = []
+      this.posts.clear()
       this.total = 0
       this.page = 1
     }
@@ -133,19 +134,19 @@ export struct CirclePage {
   listBuilder() {
     Stack() {
       List({ scroller: this.scroller }) {
-        ForEach(this.postInfoList, (post: PostInfo) => {
+        LazyForEach(this.posts, (post: PostInfo) => {
           ListItem() {
             PostItem({ post: post })
           }
-        })
+        }, (post: PostInfo, index: number) => `${post.id}_${index}`)
       }.width('100%')
       .height('100%')
       .alignListItem(ListItemAlign.Center)
       .onReachEnd(() => {
-        if (this.postInfoList.length === 0 && this.total === 0) {
+        if (this.posts.totalCount() === 0 && this.total === 0) {
           return
         }
-        if (this.postInfoList.length < this.total) {
+        if (this.posts.totalCount() < this.total) {
           this.getPostInfoPage()
         } else {
           promptAction.showToast({ message: '没有更多数据了' })
